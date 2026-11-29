@@ -422,6 +422,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** how many files below this folder were opened (videos and local files; server music is loaded lazily) */
+    private fun openedIn(n: Node): Int {
+        var c = n.videos.count { History.get(it.id) != null } + n.localFiles.count { History.get(it.uri) != null }
+        n.folders.forEach { c += openedIn(it) }
+        return c
+    }
+
     private fun toggle(n: Node) {
         if (!expanded.remove(n.key)) expanded += n.key
         Prefs.expanded = expanded.toSet()
@@ -544,6 +551,22 @@ class MainActivity : AppCompatActivity() {
             edit.visibility = View.GONE
             val playingId = Engine.currentTrack()?.id
 
+            /** Opened before: colour, progress bar and "45% · stopped at 12:30" / "✓ watched" for the meta line. */
+            fun history(id: String, audio: Boolean): String? {
+                val w = History.get(id) ?: return null
+                if (w.done) {
+                    name.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.watchedDone))
+                    return if (audio) "✓ played" else "✓ watched"
+                }
+                name.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.watched))
+                if (w.dur > 0) {
+                    bar.visibility = View.VISIBLE
+                    bar.progress = ((w.pos / w.dur) * 1000).toInt().coerceIn(0, 1000)
+                    return "${w.percent}% · stopped at ${fmtTime(w.pos)}"
+                }
+                return "opened"
+            }
+
             when (row) {
                 is Row.Folder -> {
                     val n = row.node
@@ -562,7 +585,9 @@ class MainActivity : AppCompatActivity() {
                     )
                     name.text = n.name
                     setMeta("")
-                    count.text = n.count.toString()
+                    // series: "3/10" = 3 of the 10 files already opened
+                    val seen = openedIn(n)
+                    count.text = if (seen > 0) "$seen/${n.count}" else n.count.toString()
                     v.setOnClickListener { toggle(n) }
                     if (n.music && n.hasTracks) v.setOnLongClickListener {
                         playFrom(n.path, null, null, 0.0)
@@ -575,7 +600,8 @@ class MainActivity : AppCompatActivity() {
                     indent(row.depth)
                     icon.setImageResource(R.drawable.ic_movie)
                     name.text = video.file
-                    setMeta(listOfNotNull(video.folder.takeIf { row.showPath && it.isNotEmpty() }, fmtSize(video.size)).joinToString(" · "))
+                    val h = history(video.id, false)
+                    setMeta(listOfNotNull(h, video.folder.takeIf { row.showPath && it.isNotEmpty() }, fmtSize(video.size)).joinToString(" · "))
                     v.setOnClickListener { openVideo(video.id) }
                 }
                 is Row.TrackFile -> {
@@ -583,7 +609,8 @@ class MainActivity : AppCompatActivity() {
                     indent(row.depth)
                     icon.setImageResource(R.drawable.ic_music)
                     name.text = if (t.n > 0) "${t.n}. ${t.title}" else t.title
-                    setMeta(listOf(t.artist, t.quality).filter { it.isNotBlank() }.joinToString(" · "))
+                    val h = history(t.id, true)
+                    setMeta(listOfNotNull(h, t.artist.ifBlank { null }, t.quality.ifBlank { null }).joinToString(" · "))
                     count.text = fmtTime(t.duration)
                     if (t.id == playingId) name.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.accent))
                     v.setOnClickListener { playTrack(t) }
@@ -630,14 +657,10 @@ class MainActivity : AppCompatActivity() {
                     indent(row.depth)
                     icon.setImageResource(if (it.isVideo) R.drawable.ic_movie else R.drawable.ic_music)
                     name.text = it.name
+                    val h = history(it.uri, !it.isVideo)
                     if (it.uri == playingId) name.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.accent))
                     val where = if (row.showPath) listOf(LocalMedia.CATEGORIES.first { c -> c.first == it.cat }.second, it.folder).filter { s -> s.isNotEmpty() }.joinToString("/") else ""
-                    setMeta(listOf(where, fmtSize(it.size)).filter { s -> s.isNotEmpty() }.joinToString(" · "))
-                    val r = Recent.get(it.uri)
-                    if (r != null && r.dur > 0 && r.pos > 5) {
-                        bar.visibility = View.VISIBLE
-                        bar.progress = ((r.pos / r.dur) * 1000).toInt().coerceIn(0, 1000)
-                    }
+                    setMeta(listOfNotNull(h, where.ifEmpty { null }, fmtSize(it.size)).joinToString(" · "))
                     v.setOnClickListener { _ ->
                         if (it.isVideo) openVideo(it.uri) else LocalMedia.playAudio(it, Recent.resumeAt(it.uri))
                     }
@@ -694,10 +717,12 @@ class MainActivity : AppCompatActivity() {
                             Toast.makeText(this@MainActivity, "This file is no longer on the drive", Toast.LENGTH_SHORT).show()
                         }
                     } else {
+                        val h = history(t.id, true)
                         if (t.id == playingId && Engine.playlistId == row.playlistId) {
                             name.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.accent))
                         }
-                        setMeta(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" — "))
+                        val about = listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" — ")
+                        setMeta(listOfNotNull(h, about.ifEmpty { null }).joinToString(" · "))
                         v.setOnClickListener { playPlaylist(row.playlistId, t.id) }
                     }
                 }

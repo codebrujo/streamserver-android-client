@@ -9,4 +9,7 @@
     <color name="local">#FF4CAF50</color>
     <color name="global">#FF42A5F5</color>
     <color name="offline">#FFEF5350</color>
+    <!-- playback history in the tree: started / played to the end -->
+    <color name="watched">#FF8AB4F8</color>
+    <color name="watchedDone">#FF6F8F78</color>
 </resources>

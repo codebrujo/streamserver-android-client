@@ -37,6 +37,11 @@ the home video and music library on mediaserver.
   **Play order**: *Linear* stops after the last track, *Loop* starts over from the first. For server playlists
   it is stored on the server (streamserver v1.4+, shared with the web), for phone playlists in the app. Their tracks show
   where the file is: phone icon = local file, cloud icon = server.
+- **Playback history.** Every opened video or track is coloured in the library tree: blue while started,
+  with the share played (*45% · stopped at 21:30*) and a progress bar, muted green with *✓ watched / ✓ played*
+  after 95%. Folders show how many of their files were opened (*3/10*), so with series the next episode is easy
+  to find, and any of them resumes where it stopped. Settings → *Clear playback history* resets the marks,
+  positions and *Recently played*.
 - **Local media**: folders on the phone for audiobooks, music and films. Set them in Settings → *Local media*
   with the system folder picker (Storage Access Framework, so no "all files" permission; access survives
   restarts). A scan (*Scan local folders* in Settings, or the rescan button) walks them and shows the files in

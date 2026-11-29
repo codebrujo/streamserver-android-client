@@ -479,12 +479,14 @@ object Recent {
 
     /** Playback of [item] started: move it to the top. */
     fun started(item: RecentItem) {
+        History.opened(item.id, item.dur)
         val old = get(item.id)
         val keep = if (old != null && item.pos == 0.0) item.copy(pos = old.pos) else item
         save(listOf(keep.copy(at = System.currentTimeMillis())) + all().filter { it.id != item.id })
     }
 
     fun position(id: String, pos: Double, dur: Double) {
+        History.position(id, pos, dur)
         val list = all()
         if (list.none { it.id == id }) return
         save(list.map { if (it.id == id) it.copy(pos = pos, dur = if (dur > 0) dur else it.dur) else it })
@@ -492,11 +494,13 @@ object Recent {
 
     fun clear() = save(emptyList())
 
-    /** where to continue: a few seconds back, nothing if almost finished */
+    /** where to continue: a few seconds back, nothing if almost finished (also for files no longer in the last 5) */
     fun resumeAt(id: String): Double {
-        val r = get(id) ?: return 0.0
-        if (r.pos < 5 || (r.dur > 0 && r.pos > r.dur - 10)) return 0.0
-        return r.pos - 3
+        val r = get(id)
+        val pos = r?.pos ?: History.get(id)?.pos ?: return 0.0
+        val dur = r?.dur ?: History.get(id)?.dur ?: 0.0
+        if (pos < 5 || (dur > 0 && pos > dur - 10)) return 0.0
+        return pos - 3
     }
 }
 
