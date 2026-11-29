@@ -95,6 +95,56 @@
         android:layout_height="wrap_content"
         android:background="@color/bg" />
 
+    <!-- Order tab: reorder the whole list at once -->
+    <LinearLayout
+        android:id="@+id/sortBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:text="Sort"
+            android:textColor="@color/muted" />
+
+        <Button
+            android:id="@+id/sortRandom"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="Random"
+            android:textAllCaps="false"
+            android:textColor="@color/accent" />
+        <Button
+            android:id="@+id/sortAsc"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="Name A→Z"
+            android:textAllCaps="false"
+            android:textColor="@color/accent" />
+        <Button
+            android:id="@+id/sortDesc"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="Name Z→A"
+            android:textAllCaps="false"
+            android:textColor="@color/accent" />
+    </LinearLayout>
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
