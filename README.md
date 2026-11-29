@@ -25,7 +25,8 @@ the home video and music library on mediaserver.
   and Music. *New playlist* creates one; tap a playlist to see its tracks, tap a track to play the playlist
   from it, long-press the playlist to play it from the start. The ✎ icon opens the editor:
   - *Contents*: the music tree with a check box at every track (and *All tracks* per folder);
-  - *Order*: the chosen tracks; drag a row by its handle (or long-press it) to move it, ✕ removes it.
+  - *Order*: the chosen tracks; drag a row by its handle (or long-press it) to move it, ✕ removes it; *Sort* reorders the
+    whole list: *Random*, *Name A→Z*, *Name Z→A*.
 
   *Save* stores the changes on the server; the trash icon deletes the playlist (the files stay on the drive).
   Tracks whose files are gone are shown greyed and skipped when playing.

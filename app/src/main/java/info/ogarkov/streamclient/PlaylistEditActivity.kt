@@ -106,6 +106,14 @@ class PlaylistEditActivity : AppCompatActivity() {
             override fun handleOnBackPressed() = leave()
         })
 
+        findViewById<Button>(R.id.sortRandom).setOnClickListener { sort("Shuffled") { it.shuffled() } }
+        findViewById<Button>(R.id.sortAsc).setOnClickListener {
+            sort("Sorted by name A→Z") { l -> l.sortedWith { a, b -> Library.natural.compare(sortName(a), sortName(b)) } }
+        }
+        findViewById<Button>(R.id.sortDesc).setOnClickListener {
+            sort("Sorted by name Z→A") { l -> l.sortedWith { a, b -> Library.natural.compare(sortName(b), sortName(a)) } }
+        }
+
         load()
 
         // keep the play / pause buttons of the Contents tab in step with the player
@@ -164,6 +172,7 @@ class PlaylistEditActivity : AppCompatActivity() {
     private fun showTab(i: Int) {
         contents.visibility = if (i == 0) View.VISIBLE else View.GONE
         order.visibility = if (i == 1) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.sortBar).visibility = if (i == 1) View.VISIBLE else View.GONE
         updateHint(i)
     }
 
@@ -196,6 +205,20 @@ class PlaylistEditActivity : AppCompatActivity() {
         val missing = selected.count { it.missing }
         summary.text = "${selected.size} tracks · ${fmtTime(total)}" + if (missing > 0) " · $missing missing" else ""
         updateHint(currentTab())
+    }
+
+    /** the name shown in the Order tab (the track title, the file name if there is none) */
+    private fun sortName(t: Track) = t.title.ifBlank { t.file }
+
+    /** Reorder the whole list; like a drag, it is stored with Save. */
+    private fun sort(done: String, how: (List<Track>) -> List<Track>) {
+        if (!ready || selected.size < 2) return
+        val sorted = how(selected.toList())
+        selected.clear()
+        selected += sorted
+        changed()
+        order.scrollToPosition(0)
+        Toast.makeText(this, "$done — Save to keep it", Toast.LENGTH_SHORT).show()
     }
 
     private fun isDirty(): Boolean =
