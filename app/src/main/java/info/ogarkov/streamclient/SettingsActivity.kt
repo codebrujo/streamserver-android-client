@@ -41,6 +41,7 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.back).setOnClickListener { finish() }
 
         setupLocalFolders()
+        findViewById<Button>(R.id.clearHistory).setOnClickListener { confirmClearHistory() }
 
         save.setOnClickListener {
             store()
@@ -188,6 +189,19 @@ class SettingsActivity : AppCompatActivity() {
                 showScanResult()
             }
         }
+    }
+
+    private fun confirmClearHistory() {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Clear playback history?")
+            .setMessage("All marks of opened and watched files, their positions and the Recently played list will be removed. The files themselves stay.")
+            .setPositiveButton("Clear") { _, _ ->
+                History.clear()
+                Recent.clear()
+                Toast.makeText(this, "Playback history cleared", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun check(url: String): String {

@@ -47,6 +47,7 @@ class App : Application() {
         Conn.init(this)
         LocalMedia.init(this)
         LocalPlaylists.init(this)
+        History.init(this)
         Engine.init(this)
     }
 }
@@ -271,6 +272,18 @@ object Engine {
         }
     }
 
+    private var lastTrackId: String? = null
+
+    private fun markPlayed(id: String) {
+        val t = track(id) ?: return
+        val d = if (t.duration > 0) t.duration else LocalMedia.duration(id)
+        if (d > 0) {
+            Recent.position(id, d, d)
+        } else {
+            History.position(id, 1.0, 1.0) // length unknown: still mark it as played
+        }
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             if (audioMode && player.isPlaying) saveAudioPosition()
@@ -280,6 +293,10 @@ object Engine {
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // the previous track played to its end: it counts as listened to
+            val prev = lastTrackId
+            if (audioMode && prev != null && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) markPlayed(prev)
+            lastTrackId = mediaItem?.mediaId
             if (audioMode) {
                 errorRetries = 0
                 onTrackStarted()
@@ -293,7 +310,10 @@ object Engine {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
-            if (audioMode && state == Player.STATE_ENDED) appendIfNeeded()
+            if (audioMode && state == Player.STATE_ENDED) {
+                lastTrackId?.let { markPlayed(it) }
+                appendIfNeeded()
+            }
             bump()
         }
 
