@@ -146,7 +146,8 @@ class PlaylistEditActivity : AppCompatActivity() {
             try {
                 if (!Library.loaded) {
                     // a phone playlist can be edited offline, with the local files only
-                    try { Library.load(false) } catch (e: Exception) { if (!isPhone) throw e }
+                    Library.loadCache()
+                    if (!Library.loaded) try { Library.load(false) } catch (e: Exception) { if (!isPhone) throw e }
                 }
                 val (name, tracks) = Library.playlist(playlistId)
                 savedName = name

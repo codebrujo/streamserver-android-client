@@ -5,8 +5,10 @@ the home video and music library on mediaserver.
 
 ## Features
 
-- **Library tree.** Video and music folders with files; the folders you open stay open. The rescan button
-  makes the server re-read the disk (`?refresh=1`).
+- **Library tree.** Video and music folders with files; the folders you open stay open. The library is cached on
+  the phone (with the music folders already opened), so the app starts with it at once, also offline. It is
+  read from the server again only with the rescan button, which also makes the server re-read its disk
+  (`?refresh=1`). The status line shows when it was last updated; the playlist list is refreshed quietly.
 - **Search** by file name across video and music.
 - **Two addresses and a password** in Settings: the local one (http, LAN) and the domain one (https).
 - **Connection switching.** On Wi-Fi the local address is tried first. When a request to it fails, the

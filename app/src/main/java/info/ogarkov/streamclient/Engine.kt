@@ -48,6 +48,7 @@ class App : Application() {
         LocalMedia.init(this)
         LocalPlaylists.init(this)
         History.init(this)
+        Library.init(this)
         Engine.init(this)
     }
 }

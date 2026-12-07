@@ -137,12 +137,21 @@ class MainActivity : AppCompatActivity() {
 
         if (Prefs.password.isEmpty()) openSettings()
 
+        // the library as it was last read: shown at once, without waiting for the server
+        if (!Library.cacheChecked) spinner.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            Library.loadCache()
+            if (!libraryLoading) spinner.visibility = View.GONE
+            showStatus()
+            connected()
+        }
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     Conn.state.collect {
                         showStatus()
-                        if (it.base != null && !Library.loaded && !libraryLoading) loadLibrary(false)
+                        connected()
                     }
                 }
                 launch { Library.version.collect { render() } }
@@ -152,6 +161,25 @@ class MainActivity : AppCompatActivity() {
                         adapter.notifyDataSetChanged() // highlight of the playing item
                     }
                 }
+            }
+        }
+    }
+
+    private var playlistsChecked = false
+
+    /**
+     * Server reachable: read the library only when there is no cached one (first start);
+     * otherwise just refresh the small playlist list in the background (they may be edited on the web).
+     * The full library is read again only with the rescan button.
+     */
+    private fun connected() {
+        if (Conn.base == null || !Library.cacheChecked || libraryLoading) return
+        if (!Library.loaded) {
+            loadLibrary(false)
+        } else if (!playlistsChecked && Library.musicEnabled) {
+            playlistsChecked = true
+            lifecycleScope.launch {
+                try { Library.loadPlaylistList() } catch (e: Exception) { }
             }
         }
     }
@@ -170,7 +198,8 @@ class MainActivity : AppCompatActivity() {
         val extra = when {
             libraryLoading -> " · loading library…"
             libraryError != null -> " · $libraryError"
-            Library.loaded -> " · ${Library.videos.size} videos" + if (Library.musicEnabled) ", ${Library.musicFolders.size} albums" else ""
+            Library.loaded -> " · ${Library.videos.size} videos" + (if (Library.musicEnabled) ", ${Library.musicFolders.size} albums" else "") +
+                (if (Library.loadedAt > 0) " · updated " + fmtDate(Library.loadedAt) else "")
             else -> ""
         }
         val full = text + extra
@@ -730,4 +759,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+}
+
+/** "7 Dec 21:05" (the year only when it isn't this one) */
+fun fmtDate(ms: Long): String {
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+    val now = java.util.Calendar.getInstance()
+    val pattern = if (then.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR)) "d MMM HH:mm" else "d MMM yyyy HH:mm"
+    return java.text.SimpleDateFormat(pattern, java.util.Locale.ENGLISH).format(java.util.Date(ms))
 }
