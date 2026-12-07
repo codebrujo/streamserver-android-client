@@ -7,7 +7,7 @@
     <color name="accent">#FFE5A00D</color>
     <color name="overlay">#B3000000</color>
     <color name="local">#FF4CAF50</color>
-    <color name="global">#FF42A5F5</color>
+    <color name="global">#FFFF8C00</color> <!-- status line: connection through the internet -->
     <color name="offline">#FFEF5350</color>
     <!-- playback history in the tree: started / played to the end -->
     <color name="watched">#FF8AB4F8</color>
