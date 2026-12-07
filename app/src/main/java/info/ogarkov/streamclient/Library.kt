@@ -3,6 +3,9 @@ package info.ogarkov.streamclient
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -183,13 +186,24 @@ object Library {
         version.value = version.value + 1
     }
 
+    /** Read the library from the server ([refresh]: the server rescans its disk too); the result is cached. */
     suspend fun load(refresh: Boolean) {
         val r = if (refresh) "1" else "0"
         val me = JSONObject(Api.text(Api.url("/api/me")))
         val music = me.optBoolean("music")
         val vids = parseVideos(JSONArray(Api.text(Api.url("/api/videos", "refresh" to r))))
         val folders = if (music) parseFolders(JSONArray(Api.text(Api.url("/api/music/tree", "refresh" to r)))) else emptyList()
-        synchronized(tracks) { if (refresh) tracks.clear() }
+        // folder contents may have changed on the server: load them again when opened
+        synchronized(tracks) { tracks.clear() }
+        setLibrary(vids, folders, music)
+        if (music) loadPlaylistList() else playlistsEnabled = false
+        loadedAt = System.currentTimeMillis()
+        loaded = true
+        saveCache()
+        bump()
+    }
+
+    private fun setLibrary(vids: List<Video>, folders: List<MusicFolder>, music: Boolean) {
         videos = vids
         musicFolders = folders
         musicEnabled = music
@@ -197,10 +211,106 @@ object Library {
         musicRoot = buildMusicTree(folders)
         videoOrder = ArrayList<Video>().also { collectVideos(videoRoot, it) }
         musicOrder = ArrayList<String>().also { collectMusic(musicRoot, it) }
-        if (music) loadPlaylistList() else playlistsEnabled = false
-        loaded = true
-        bump()
     }
+
+    // ---------- cache on the phone ----------
+    // The app starts with the library as it was last read, without waiting for the server;
+    // only the rescan button reads it from the server again. Opened music folders are kept too.
+
+    private lateinit var cacheFile: java.io.File
+
+    /** when the cached library was read from the server (0 = never) */
+    @Volatile var loadedAt = 0L
+        private set
+
+    /** the cache was looked at (found or not) */
+    @Volatile var cacheChecked = false
+        private set
+
+    fun init(ctx: android.content.Context) {
+        cacheFile = java.io.File(ctx.filesDir, "library_cache.json")
+    }
+
+    suspend fun loadCache() = withContext(Dispatchers.IO) {
+        try {
+            if (loaded || !cacheFile.exists()) return@withContext
+            val o = JSONObject(cacheFile.readText())
+            val music = o.optBoolean("music")
+            val vids = parseVideos(o.optJSONArray("videos") ?: JSONArray())
+            val folders = parseFolders(o.optJSONArray("folders") ?: JSONArray())
+            val t = o.optJSONObject("tracks") ?: JSONObject()
+            synchronized(tracks) {
+                for (path in t.keys()) {
+                    val arr = t.getJSONArray(path)
+                    tracks[path] = (0 until arr.length()).map { parseTrack(arr.getJSONObject(it), path) }
+                }
+            }
+            val pl = o.optJSONArray("playlists")
+            if (pl != null) {
+                serverPlaylists = parsePlaylistList(pl)
+                playlistsEnabled = o.optBoolean("playlistsEnabled")
+            }
+            withContext(Dispatchers.Main) {
+                if (loaded) return@withContext // a server load finished first
+                setLibrary(vids, folders, music)
+                loadedAt = o.optLong("at")
+                loaded = true
+            }
+        } catch (e: Exception) {
+            // no or broken cache: the library is read from the server
+        } finally {
+            cacheChecked = true
+            bump()
+        }
+    }
+
+    private val cacheLock = Any()
+
+    private fun saveCache() {
+        if (!::cacheFile.isInitialized) return
+        val o = JSONObject().put("at", loadedAt).put("music", musicEnabled).put("playlistsEnabled", playlistsEnabled)
+        val vids = JSONArray()
+        videos.forEach { v ->
+            val subs = JSONArray()
+            v.subs.forEach { s -> subs.put(JSONObject().put("id", s.id).put("label", s.label).put("lang", s.lang)) }
+            vids.put(JSONObject().put("id", v.id).put("title", v.title).put("file", v.file).put("folder", v.folder).put("size", v.size).put("subs", subs))
+        }
+        o.put("videos", vids)
+        val folders = JSONArray()
+        musicFolders.forEach { f ->
+            folders.put(JSONObject().put("path", f.path).put("count", f.count).put("files", JSONArray(f.files)))
+        }
+        o.put("folders", folders)
+        val t = JSONObject()
+        synchronized(tracks) {
+            for ((path, list) in tracks) {
+                val arr = JSONArray()
+                list.forEach { arr.put(trackJson(it)) }
+                t.put(path, arr)
+            }
+        }
+        o.put("tracks", t)
+        val pl = JSONArray()
+        serverPlaylists.forEach { p ->
+            pl.put(JSONObject().put("id", p.id).put("name", p.name).put("count", p.count).put("duration", p.duration)
+                .put("cover", p.cover ?: JSONObject.NULL).put("order", if (p.loop) "loop" else "linear"))
+        }
+        o.put("playlists", pl)
+        synchronized(cacheLock) {
+            try {
+                val tmp = java.io.File(cacheFile.parentFile, cacheFile.name + ".tmp")
+                tmp.writeText(o.toString())
+                tmp.renameTo(cacheFile)
+            } catch (e: Exception) { }
+        }
+    }
+
+    private fun saveCacheLater() {
+        if (!loaded) return
+        cacheScope.launch { saveCache() }
+    }
+
+    private val cacheScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     fun cachedTracks(path: String): List<Track>? = synchronized(tracks) { tracks[path] }
 
@@ -210,6 +320,7 @@ object Library {
         val arr = o.optJSONArray("tracks") ?: JSONArray()
         val list = (0 until arr.length()).map { parseTrack(arr.getJSONObject(it), path) }
         synchronized(tracks) { tracks[path] = list }
+        saveCacheLater() // opened folders open instantly next time
         return list
     }
 
@@ -256,24 +367,25 @@ object Library {
     /** Reload the list of playlists (names, counts); drops cached playlist contents. */
     suspend fun loadPlaylistList() {
         try {
-            val arr = JSONArray(Api.text(Api.url("/api/playlists")))
-            serverPlaylists = (0 until arr.length()).map {
-                val o = arr.getJSONObject(it)
-                PlaylistInfo(o.getString("id"), o.optString("name"), o.optInt("count"), o.optDouble("duration", 0.0),
-                    if (o.isNull("cover")) null else o.optString("cover"),
-                    // play order (server v1.4+; older servers have none = linear)
-                    loop = o.optString("order") == "loop")
-            }
+            serverPlaylists = parsePlaylistList(JSONArray(Api.text(Api.url("/api/playlists"))))
             playlistsEnabled = true
+            saveCacheLater()
         } catch (e: AuthException) {
             throw e
         } catch (e: Exception) {
-            // an older server without playlists, or no connection
-            serverPlaylists = emptyList()
-            playlistsEnabled = false
+            // an older server without playlists (none known yet), or no connection (keep the cached ones)
+            if (serverPlaylists.isEmpty()) playlistsEnabled = false
         }
         synchronized(playlistTracks) { playlistTracks.clear() }
         bump()
+    }
+
+    private fun parsePlaylistList(arr: JSONArray): List<PlaylistInfo> = (0 until arr.length()).map {
+        val o = arr.getJSONObject(it)
+        PlaylistInfo(o.getString("id"), o.optString("name"), o.optInt("count"), o.optDouble("duration", 0.0),
+            if (o.isNull("cover")) null else o.optString("cover"),
+            // play order (server v1.4+; older servers have none = linear)
+            loop = o.optString("order") == "loop")
     }
 
     fun cachedPlaylist(id: String): List<Track>? =

@@ -215,7 +215,10 @@ class VideoActivity : AppCompatActivity() {
         loadJob = lifecycleScope.launch {
             try {
                 val local = LocalMedia.video(id)
-                if (local == null && !Library.loaded) Library.load(false)
+                if (local == null && !Library.loaded) {
+                    Library.loadCache()
+                    if (!Library.loaded) Library.load(false)
+                }
                 val v = local ?: Library.video(id) ?: throw Exception("Video not found — rescan the library")
                 video = v
                 info = null
