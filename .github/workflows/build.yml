@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: write
+  # to read the release notes from the merged pull request
+  pull-requests: read
 
 jobs:
   build:
@@ -48,10 +50,40 @@ jobs:
           path: streamclient-*.apk
 
       # every build of main becomes a GitHub release: the APK can be downloaded straight from the phone
+      # the section "Для группы" of the merged pull request's description
+      - name: Collect release notes
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].body // ""' \
+            | python3 .github/scripts/release_notes.py > "$RUNNER_TEMP/notes.txt"
+          cat "$RUNNER_TEMP/notes.txt"
+
       - name: Publish release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.${{ github.run_number }}" streamclient-${{ github.run_number }}.apk \
-            --title "Streamclient 1.0.${{ github.run_number }}" --notes "Build of ${GITHUB_SHA::7}" --latest
+          notes="$(cat "$RUNNER_TEMP/notes.txt")"
+          gh release create "v1.0.${{ github.run_number }}" streamclient-${{ github.run_number }}.apk --target "$GITHUB_SHA" \
+            --title "Streamclient 1.0.${{ github.run_number }}" --notes "${notes:-Build of ${GITHUB_SHA::7}}" --latest
+
+      # same as in codebrujo/conversationsA: a message with the notes, then the APK
+      - name: Announce the release in the XMPP group
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          XMPP_JID: ${{ secrets.XMPP_JID }}
+          XMPP_PASSWORD: ${{ secrets.XMPP_PASSWORD }}
+          XMPP_ROOM: ${{ secrets.XMPP_ROOM }}
+        run: |
+          set -euo pipefail
+          if [ -z "$XMPP_JID" ] || [ -z "$XMPP_PASSWORD" ] || [ -z "$XMPP_ROOM" ]; then
+            echo "::warning::XMPP_JID, XMPP_PASSWORD or XMPP_ROOM secret is not set - the release is not announced"
+            exit 0
+          fi
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet slixmpp==1.18.0 aiohttp==3.14.5
+          "$RUNNER_TEMP/venv/bin/python" .github/scripts/announce_release.py \
+            "1.0.${{ github.run_number }}" streamclient-${{ github.run_number }}.apk "$RUNNER_TEMP/notes.txt"
