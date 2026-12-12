@@ -77,7 +77,6 @@ jobs:
           XMPP_JID: ${{ secrets.XMPP_JID }}
           XMPP_PASSWORD: ${{ secrets.XMPP_PASSWORD }}
           XMPP_ROOM: ${{ secrets.XMPP_ROOM }}
-          APP_NAME: Streamclient
         run: |
           set -euo pipefail
           if [ -z "$XMPP_JID" ] || [ -z "$XMPP_PASSWORD" ] || [ -z "$XMPP_ROOM" ]; then

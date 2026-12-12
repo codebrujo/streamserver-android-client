@@ -70,7 +70,7 @@ web UI.
 GitHub Actions (`.github/workflows/build.yml`):
 - for a pull request, the APK goes to the run's artifacts;
 - for a push to `main`, the APK is published as a GitHub Release (Releases → latest → `streamclient-N.apk`).
-- the release is also announced in the XMPP group: "Выпущена новая версия Streamclient 1.0.N:" with the notes,
+- the release is also announced in the XMPP group: "Выпущена новая версия 1.0.N:" with the notes,
   then the APK (secrets `XMPP_JID`, `XMPP_PASSWORD`, `XMPP_ROOM`; same scripts as in ConversationsA). The notes
   come from the `### Для группы` section of the merged pull request's description; they are also the
   release notes on GitHub.

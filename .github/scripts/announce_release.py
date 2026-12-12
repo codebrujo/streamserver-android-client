@@ -1,8 +1,7 @@
 """Announces a release in an XMPP group chat: a message with the notes, then the APK.
 
 Usage: announce_release.py VERSION APK NOTES_FILE
-Reads XMPP_JID, XMPP_PASSWORD and XMPP_ROOM from the environment, and APP_NAME
-(put before the version when set). Same script as in codebrujo/conversationsA.
+Reads XMPP_JID, XMPP_PASSWORD and XMPP_ROOM from the environment.
 """
 
 import asyncio
@@ -60,8 +59,7 @@ class Announcer(slixmpp.ClientXMPP):
 async def main():
     version, apk, notes_file = sys.argv[1:4]
     notes = Path(notes_file).read_text(encoding="utf-8").strip()
-    app = os.environ.get("APP_NAME", "").strip()
-    text = f"Выпущена новая версия {app + ' ' if app else ''}{version}:"
+    text = f"Выпущена новая версия {version}:"
     if notes:
         text += "\n" + notes
     client = Announcer(
