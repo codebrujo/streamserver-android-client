@@ -580,7 +580,10 @@ class MainActivity : AppCompatActivity() {
             edit.visibility = View.GONE
             val playingId = Engine.currentTrack()?.id
 
-            /** Opened before: colour, progress bar and "45% · stopped at 12:30" / "✓ watched" for the meta line. */
+            /**
+             * Opened before: colour, progress bar and "45% · stopped at 12:30" / "✓ watched" for the meta line;
+             * "playing at" for the file that is playing right now.
+             */
             fun history(id: String, audio: Boolean): String? {
                 val w = History.get(id) ?: return null
                 if (w.done) {
@@ -591,7 +594,8 @@ class MainActivity : AppCompatActivity() {
                 if (w.dur > 0) {
                     bar.visibility = View.VISIBLE
                     bar.progress = ((w.pos / w.dur) * 1000).toInt().coerceIn(0, 1000)
-                    return "${w.percent}% · stopped at ${fmtTime(w.pos)}"
+                    val playing = Engine.player.isPlaying && Engine.player.currentMediaItem?.mediaId == id
+                    return "${w.percent}% · ${if (playing) "playing at" else "stopped at"} ${fmtTime(w.pos)}"
                 }
                 return "opened"
             }
