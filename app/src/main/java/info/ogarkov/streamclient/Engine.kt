@@ -110,6 +110,8 @@ object Engine {
             .build()
         player.addListener(listener)
         control = FadingPlayer(player)
+        // the connection checker found no server: a playlist stuck on a server track moves on
+        scope.launch { Conn.state.collect { if (it.mode == Conn.Mode.OFFLINE) offlineWhileBuffering() } }
         main.postDelayed(tick, 5000)
     }
 
@@ -275,6 +277,41 @@ object Engine {
 
     private var lastTrackId: String? = null
 
+    /**
+     * The connection broke on a server track of a playlist: fade in the next local file of the list
+     * (from the start again when it loops); with no local files in the list, stop the playlist.
+     */
+    private fun connectionLost() {
+        saveAudioPosition()
+        val n = player.mediaItemCount
+        val from = player.currentMediaItemIndex
+        for (i in 1 until n) {
+            var idx = from + i
+            if (idx >= n) {
+                if (player.repeatMode != Player.REPEAT_MODE_ALL) break
+                idx -= n
+            }
+            if (track(player.getMediaItemAt(idx).mediaId)?.localUri != null) {
+                errorRetries = 0
+                player.seekTo(idx, 0)
+                player.prepare()
+                control.playWithFadeIn()
+                return
+            }
+        }
+        // no local file to go on with
+        player.stop()
+    }
+
+    /** The server can't be reached while a playlist waits for a server track: don't wait for the errors. */
+    private fun offlineWhileBuffering() {
+        if (!audioMode || playlistId == null) return
+        if (currentTrack()?.localUri != null) return
+        if (player.playbackState != Player.STATE_BUFFERING) return
+        connectionLost()
+        bump()
+    }
+
     private fun markPlayed(id: String) {
         val t = track(id) ?: return
         val d = if (t.duration > 0) t.duration else LocalMedia.duration(id)
@@ -311,6 +348,7 @@ object Engine {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_BUFFERING && Conn.state.value.mode == Conn.Mode.OFFLINE) offlineWhileBuffering()
             if (audioMode && state == Player.STATE_ENDED) {
                 lastTrackId?.let { markPlayed(it) }
                 appendIfNeeded()
@@ -321,6 +359,12 @@ object Engine {
         override fun onPlayerError(error: PlaybackException) {
             if (!audioMode) return // the video screen handles its own errors
             val network = error.errorCode in 2000..2999
+            // a playlist: no waiting for the server, go on with its local files or stop
+            if (network && playlistId != null && currentTrack()?.localUri == null) {
+                connectionLost()
+                bump()
+                return
+            }
             if (network && errorRetries < 6) {
                 errorRetries++
                 Conn.recheck()

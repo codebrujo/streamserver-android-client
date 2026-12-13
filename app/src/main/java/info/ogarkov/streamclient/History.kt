@@ -38,17 +38,20 @@ object History {
 
     fun isEmpty() = synchronized(map) { map.isEmpty() }
 
-    /** opened in the player */
-    fun opened(id: String, dur: Double) {
+    /**
+     * Playback of a file starts at [startPos]: it is no longer "played", and the share played
+     * counts from there (0% when it starts from the beginning, e.g. a finished file started again).
+     */
+    fun opened(id: String, dur: Double, startPos: Double) {
         synchronized(map) {
             val old = map[id]
-            map[id] = Watched(old?.pos ?: 0.0, if (dur > 0) dur else old?.dur ?: 0.0, System.currentTimeMillis(), old?.done ?: false)
+            map[id] = Watched(startPos, if (dur > 0) dur else old?.dur ?: 0.0, System.currentTimeMillis(), false)
         }
         save()
         Library.bump()
     }
 
-    /** position while playing; once past 95% the file stays "watched" even if started again */
+    /** position while playing; "played" once past 95% (until the file is started again) */
     fun position(id: String, pos: Double, dur: Double) {
         synchronized(map) {
             val old = map[id]

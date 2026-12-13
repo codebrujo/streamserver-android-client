@@ -16,7 +16,8 @@ import androidx.media3.exoplayer.ExoPlayer
 @OptIn(UnstableApi::class)
 class FadingPlayer(private val exo: ExoPlayer) : ForwardingPlayer(exo) {
     private val handler = Handler(Looper.getMainLooper())
-    private var fade: Runnable? = null
+    private var fade: Runnable? = null // fade-out before a pause
+    private var fadeIn: Runnable? = null
 
     override fun pause() = fadeOutAndPause()
 
@@ -39,8 +40,34 @@ class FadingPlayer(private val exo: ExoPlayer) : ForwardingPlayer(exo) {
         super.stop()
     }
 
+    /** Start playing from silence up to full volume (e.g. after jumping to another track on a lost connection). */
+    fun playWithFadeIn() {
+        cancelFade()
+        exo.volume = 0f
+        super.play()
+        val start = SystemClock.uptimeMillis()
+        val r = object : Runnable {
+            override fun run() {
+                val t = (SystemClock.uptimeMillis() - start) / FADE_MS.toFloat()
+                if (t >= 1f || !exo.playWhenReady) {
+                    fadeIn = null
+                    exo.volume = 1f
+                    return
+                }
+                exo.volume = t * t
+                handler.postDelayed(this, 16)
+            }
+        }
+        // kept apart from [fade]: getPlayWhenReady must stay true while fading in
+        fadeIn = r
+        handler.post(r)
+    }
+
     private fun fadeOutAndPause() {
         if (fade != null) return
+        // a pause during a fade-in: fade out from where it got to
+        fadeIn?.let { handler.removeCallbacks(it) }
+        fadeIn = null
         if (!exo.isPlaying) {
             // buffering / already paused: nothing to fade
             exo.pause()
@@ -70,6 +97,8 @@ class FadingPlayer(private val exo: ExoPlayer) : ForwardingPlayer(exo) {
     private fun cancelFade() {
         fade?.let { handler.removeCallbacks(it) }
         fade = null
+        fadeIn?.let { handler.removeCallbacks(it) }
+        fadeIn = null
     }
 
     companion object {
