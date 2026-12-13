@@ -590,11 +590,10 @@ object Recent {
     fun get(id: String) = all().firstOrNull { it.id == id }
 
     /** Playback of [item] started: move it to the top. */
+    /** Playback of [item] started at [RecentItem.pos]: move it to the top, history starts over from there. */
     fun started(item: RecentItem) {
-        History.opened(item.id, item.dur)
-        val old = get(item.id)
-        val keep = if (old != null && item.pos == 0.0) item.copy(pos = old.pos) else item
-        save(listOf(keep.copy(at = System.currentTimeMillis())) + all().filter { it.id != item.id })
+        History.opened(item.id, item.dur, item.pos)
+        save(listOf(item.copy(at = System.currentTimeMillis())) + all().filter { it.id != item.id })
     }
 
     fun position(id: String, pos: Double, dur: Double) {

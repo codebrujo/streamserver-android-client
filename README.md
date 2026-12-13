@@ -32,6 +32,8 @@ the home video and music library on mediaserver.
 
   *Save* stores the changes on the server; the trash icon deletes the playlist (the files stay on the drive).
   Tracks whose files are gone are shown greyed and skipped when playing.
+  When the connection breaks on a server track of a playlist, the player fades in the next local file of the
+  list (from the start again when it loops); a playlist without local files stops.
 
 - **Playlists on the phone**: *New playlist* asks where to keep it. *On the server* is shared with the web and
   holds server tracks. *On this phone* is stored in the app and can mix server tracks with files from the local
@@ -42,7 +44,7 @@ the home video and music library on mediaserver.
   where the file is: phone icon = local file, cloud icon = server.
 - **Playback history.** Every opened video or track is coloured in the library tree: blue while started,
   with the share played (*45% · stopped at 21:30*) and a progress bar, muted green with *✓ watched / ✓ played*
-  after 95%. Folders show how many of their files were opened (*3/10*), so with series the next episode is easy
+  after 95%. Starting a file again clears its mark: the share played counts from where it starts. Folders show how many of their files were opened (*3/10*), so with series the next episode is easy
   to find, and any of them resumes where it stopped. Settings → *Clear playback history* resets the marks,
   positions and *Recently played*.
 - **Local media**: folders on the phone for audiobooks, music and films. Set them in Settings → *Local media*
@@ -71,7 +73,8 @@ GitHub Actions (`.github/workflows/build.yml`):
 - for a pull request, the APK goes to the run's artifacts;
 - for a push to `main`, the APK is published as a GitHub Release (Releases → latest → `streamclient-N.apk`).
 - the release is also announced in the XMPP group: "Выпущена новая версия 1.0.N:" with the notes,
-  then the APK (secrets `XMPP_JID`, `XMPP_PASSWORD`, `XMPP_ROOM`; same scripts as in ConversationsA). The notes
+  then the APK (secrets `XMPP_JID`, `XMPP_PASSWORD`, `XMPP_ROOM`; same scripts as in ConversationsA), only when
+  the secret `XMPP_ENABLE_NOTIFICATIONS` is `true`; otherwise the release is published without an announcement. The notes
   come from the `### Для группы` section of the merged pull request's description; they are also the
   release notes on GitHub.
 

@@ -225,14 +225,15 @@ class VideoActivity : AppCompatActivity() {
                 // a file on the phone has nothing on the server to ask about
                 if (local == null) info = try { probe(id) } catch (e: Exception) { null }
                 findViewById<View>(R.id.toServer).visibility = if (local == null) View.VISIBLE else View.GONE
-                Recent.started(RecentItem("video", v.id, v.title, v.file, v.folder, 0.0, info?.duration ?: 0.0, System.currentTimeMillis()))
+                val start = Recent.resumeAt(v.id) // read before "started" resets the history
+                Recent.started(RecentItem("video", v.id, v.title, v.file, v.folder, start, info?.duration ?: 0.0, System.currentTimeMillis()))
                 val codec = info?.video?.codec ?: ""
                 if (codec in SERVER_VIDEO) {
                     // e.g. Xvid/DivX in AVI: Samsung's decoder "renders" black frames
                     showBadge("${codec.uppercase()} video is converted by the server")
-                    switchToStream(Recent.resumeAt(v.id))
+                    switchToStream(start)
                 } else {
-                    playDirect(Recent.resumeAt(v.id))
+                    playDirect(start)
                 }
             } catch (e: Exception) {
                 showMessage(e.message ?: e.toString())
