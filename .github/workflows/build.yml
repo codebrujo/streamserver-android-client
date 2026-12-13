@@ -77,8 +77,13 @@ jobs:
           XMPP_JID: ${{ secrets.XMPP_JID }}
           XMPP_PASSWORD: ${{ secrets.XMPP_PASSWORD }}
           XMPP_ROOM: ${{ secrets.XMPP_ROOM }}
+          XMPP_ENABLE_NOTIFICATIONS: ${{ secrets.XMPP_ENABLE_NOTIFICATIONS }}
         run: |
           set -euo pipefail
+          if [ "$XMPP_ENABLE_NOTIFICATIONS" != "true" ]; then
+            echo "XMPP_ENABLE_NOTIFICATIONS is not \"true\" - the release is not announced"
+            exit 0
+          fi
           if [ -z "$XMPP_JID" ] || [ -z "$XMPP_PASSWORD" ] || [ -z "$XMPP_ROOM" ]; then
             echo "::warning::XMPP_JID, XMPP_PASSWORD or XMPP_ROOM secret is not set - the release is not announced"
             exit 0
