@@ -75,6 +75,7 @@ class VideoActivity : AppCompatActivity() {
     private var info: ProbeInfo? = null
     private var mode = Mode.DIRECT
     private var loadJob: Job? = null
+    private var linkStart = -1.0
 
     // direct mode
     private var tracksChecked = false
@@ -172,6 +173,7 @@ class VideoActivity : AppCompatActivity() {
         })
 
         val id = intent.getStringExtra("id") ?: return finish()
+        linkStart = intent.getDoubleExtra("start", -1.0)
         open(id)
         handler.post(tick)
     }
@@ -225,7 +227,10 @@ class VideoActivity : AppCompatActivity() {
                 // a file on the phone has nothing on the server to ask about
                 if (local == null) info = try { probe(id) } catch (e: Exception) { null }
                 findViewById<View>(R.id.toServer).visibility = if (local == null) View.VISIBLE else View.GONE
-                val start = Recent.resumeAt(v.id) // read before "started" resets the history
+                // a strclient:// link gives the time (only for the first video, not the next episodes)
+                val fromLink = linkStart.takeIf { it >= 0 }
+                linkStart = -1.0
+                val start = fromLink ?: Recent.resumeAt(v.id) // read before "started" resets the history
                 Recent.started(RecentItem("video", v.id, v.title, v.file, v.folder, start, info?.duration ?: 0.0, System.currentTimeMillis()))
                 val codec = info?.video?.codec ?: ""
                 if (codec in SERVER_VIDEO) {

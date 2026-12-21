@@ -85,6 +85,81 @@ class MainActivity : AppCompatActivity() {
     private val editor = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { render() }
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLink(intent)
+    }
+
+    // ---------- strclient:// links ----------
+
+    private var linkTarget: String? = null
+    private val rowBackground by lazy {
+        android.util.TypedValue().also { theme.resolveAttribute(androidx.appcompat.R.attr.selectableItemBackground, it, true) }.resourceId
+    }
+
+    /** id of the server file a row shows, for links */
+    private fun rowId(r: Row): String? = when (r) {
+        is Row.VideoFile -> r.video.id
+        is Row.TrackFile -> r.track.id
+        else -> null
+    }
+
+    /** Open a strclient://<id>:<time> link: show the file in the tree and play it from that time. */
+    private fun handleLink(intent: Intent?) {
+        val target = Links.parse(intent?.dataString) ?: return
+        intent?.data = null // not again after a rotation
+        lifecycleScope.launch {
+            try {
+                Library.loadCache()
+                if (!Library.loaded) {
+                    if (Conn.base == null) Conn.select()
+                    Library.load(false)
+                }
+            } catch (e: Exception) {
+                Toast.makeText(this@MainActivity, "Can't open the link: ${e.message ?: e}", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val video = Library.video(target.id)
+            if (video != null) {
+                reveal("v:", video.folder, video.id)
+                startActivity(Intent(this@MainActivity, VideoActivity::class.java).putExtra("id", video.id).putExtra("start", target.sec))
+                return@launch
+            }
+            val folder = Links.trackFolder(target.id)
+            val tracks = try { folder?.let { Library.tracks(it) } } catch (e: Exception) { null }
+            val i = tracks?.indexOfFirst { it.id == target.id } ?: -1
+            if (folder == null || tracks == null || i < 0) {
+                Toast.makeText(this@MainActivity, "The file of this link is not in the library (rescan it?)", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            reveal("m:", folder, target.id)
+            Engine.playMusic(folder, tracks, i, target.sec)
+        }
+    }
+
+    /** Open the folders down to [folder], scroll to the file and mark it for a few seconds. */
+    private fun reveal(prefix: String, folder: String, id: String) {
+        expanded += prefix
+        var path = ""
+        if (folder.isNotEmpty()) for (part in folder.split('/')) {
+            path = if (path.isEmpty()) part else "$path/$part"
+            expanded += prefix + path
+        }
+        Prefs.expanded = expanded.toSet()
+        if (search.text.isNotEmpty()) search.setText("")
+        linkTarget = id
+        render()
+        val pos = adapter.indexOf(id)
+        if (pos >= 0) (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, list.height / 3)
+        list.postDelayed({
+            if (linkTarget == id) {
+                linkTarget = null
+                render()
+            }
+        }, 5000)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -145,6 +220,9 @@ class MainActivity : AppCompatActivity() {
             showStatus()
             connected()
         }
+
+        // started by a strclient:// link
+        handleLink(intent)
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -534,6 +612,8 @@ class MainActivity : AppCompatActivity() {
     private inner class Adapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         private var rows: List<Row> = emptyList()
 
+        fun indexOf(id: String) = rows.indexOfFirst { rowId(it) == id }
+
         fun submit(r: List<Row>) {
             rows = r
             notifyDataSetChanged()
@@ -578,6 +658,14 @@ class MainActivity : AppCompatActivity() {
             v.setOnLongClickListener(null)
             val edit = v.findViewById<ImageButton>(R.id.edit)
             edit.visibility = View.GONE
+            val share = v.findViewById<ImageButton>(R.id.share)
+            share.visibility = View.GONE
+            fun shareable(id: String) {
+                share.visibility = View.VISIBLE
+                share.setOnClickListener { Links.copy(this@MainActivity, id) }
+            }
+            // the file a strclient:// link pointed at
+            if (linkTarget != null && rowId(row) == linkTarget) v.setBackgroundColor(0x40E5A00D) else v.setBackgroundResource(rowBackground)
             val playingId = Engine.currentTrack()?.id
 
             /**
@@ -636,6 +724,7 @@ class MainActivity : AppCompatActivity() {
                     val h = history(video.id, false)
                     setMeta(listOfNotNull(h, video.folder.takeIf { row.showPath && it.isNotEmpty() }, fmtSize(video.size)).joinToString(" · "))
                     v.setOnClickListener { openVideo(video.id) }
+                    shareable(video.id)
                 }
                 is Row.TrackFile -> {
                     val t = row.track
@@ -647,6 +736,7 @@ class MainActivity : AppCompatActivity() {
                     count.text = fmtTime(t.duration)
                     if (t.id == playingId) name.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.accent))
                     v.setOnClickListener { playTrack(t) }
+                    shareable(t.id)
                 }
                 is Row.MusicFile -> {
                     indent(0)
@@ -757,6 +847,7 @@ class MainActivity : AppCompatActivity() {
                         val about = listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" — ")
                         setMeta(listOfNotNull(h, about.ifEmpty { null }).joinToString(" · "))
                         v.setOnClickListener { playPlaylist(row.playlistId, t.id) }
+                        if (t.localUri == null) shareable(t.id)
                     }
                 }
                 is Row.Header -> {}
