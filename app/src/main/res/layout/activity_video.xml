@@ -54,6 +54,16 @@
                 android:textColor="@color/text"
                 android:textSize="14sp" />
 
+            <!-- copy a strclient:// link to this file at the current time (server files) -->
+            <ImageButton
+                android:id="@+id/streamShare"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Copy link"
+                android:src="@drawable/ic_share"
+                android:tint="@color/text" />
+
             <ImageButton
                 android:id="@+id/streamNext"
                 android:layout_width="48dp"
@@ -154,6 +164,16 @@
             android:maxLines="3"
             android:textColor="@color/text"
             android:textSize="14sp" />
+
+        <!-- copy a strclient:// link to this file at the current time (server files) -->
+        <ImageButton
+            android:id="@+id/share"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Copy link"
+            android:src="@drawable/ic_share"
+            android:tint="@color/text" />
 
         <ImageButton
             android:id="@+id/next"

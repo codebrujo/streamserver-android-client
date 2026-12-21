@@ -121,14 +121,36 @@
             android:src="@drawable/ic_next" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/folder"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:ellipsize="start"
-        android:gravity="center"
-        android:singleLine="true"
-        android:textColor="@color/muted"
-        android:textSize="12sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <!-- keeps the folder line centred against the share button -->
+        <View
+            android:layout_width="48dp"
+            android:layout_height="1dp" />
+
+        <TextView
+            android:id="@+id/folder"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="start"
+            android:gravity="center"
+            android:singleLine="true"
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
+
+        <!-- copy a strclient:// link to this track at the current time (server tracks) -->
+        <ImageButton
+            android:id="@+id/share"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Copy link"
+            android:src="@drawable/ic_share" />
+    </LinearLayout>
 </LinearLayout>
