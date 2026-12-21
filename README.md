@@ -47,6 +47,11 @@ the home video and music library on mediaserver.
   after 95%. Starting a file again clears its mark: the share played counts from where it starts. Folders show how many of their files were opened (*3/10*), so with series the next episode is easy
   to find, and any of them resumes where it stopped. Settings → *Clear playback history* resets the marks,
   positions and *Recently played*.
+- **Links to a file at a time.** Server videos and tracks have a share button at the end of their row: it copies
+  `strclient://<id>:<seconds>` with the current position (or where playback stopped) to the clipboard. Opening
+  such a link (the time may also be `h:mm:ss`) starts the app, opens the folders down to the file, marks its row
+  and plays it from that time. Messengers may not make custom-scheme links clickable; the link can be pasted
+  into a browser or a note instead.
 - **Local media**: folders on the phone for audiobooks, music and films. Set them in Settings → *Local media*
   with the system folder picker (Storage Access Framework, so no "all files" permission; access survives
   restarts). A scan (*Scan local folders* in Settings, or the rescan button) walks them and shows the files in
