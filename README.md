@@ -50,7 +50,8 @@ the home video and music library on mediaserver.
 - **Links to a file at a time.** Server videos and tracks have a share button at the end of their row: it copies
   `strclient://<id>:<seconds>` with the current position (or where playback stopped) to the clipboard. Opening
   such a link (the time may also be `h:mm:ss`) starts the app, opens the folders down to the file, marks its row
-  and plays it from that time. Messengers may not make custom-scheme links clickable; the link can be pasted
+  and plays it from that time. A link pasted into the search field shows a *Go to* row; tapping it, or the keyboard's search
+  key, does the same. Messengers may not make custom-scheme links clickable; the link can be pasted
   into a browser or a note instead.
 - **Local media**: folders on the phone for audiobooks, music and films. Set them in Settings → *Local media*
   with the system folder picker (Storage Access Framework, so no "all files" permission; access survives

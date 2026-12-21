@@ -48,6 +48,7 @@ sealed class Row {
     data class MusicFile(val folder: String, val file: String) : Row()
     data class RecentEntry(val item: RecentItem) : Row()
     data class Info(val text: String, val depth: Int, val retryFolder: String?) : Row()
+    data class LinkRow(val target: Links.Target, val label: String) : Row()
     data class LocalFile(val item: LocalItem, val depth: Int, val showPath: Boolean) : Row()
     data class PlaylistsRoot(val open: Boolean) : Row()
     data class NewPlaylist(val depth: Int) : Row()
@@ -109,6 +110,22 @@ class MainActivity : AppCompatActivity() {
     private fun handleLink(intent: Intent?) {
         val target = Links.parse(intent?.dataString) ?: return
         intent?.data = null // not again after a rotation
+        openLink(target)
+    }
+
+    /** a strclient:// link pasted into the search field */
+    private fun searchLink(): Links.Target? = Links.parse(search.text.toString())?.takeIf { it.id.length >= 8 }
+
+    private fun openSearchLink(): Boolean {
+        val target = searchLink() ?: return false
+        // close the keyboard, the tree comes back (reveal clears the search field)
+        getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(search.windowToken, 0)
+        search.clearFocus()
+        openLink(target)
+        return true
+    }
+
+    private fun openLink(target: Links.Target) {
         lifecycleScope.launch {
             try {
                 Library.loadCache()
@@ -192,6 +209,7 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) = render()
         })
+        search.setOnEditorActionListener { _, _, _ -> openSearchLink() }
         mini.setOnClickListener { startActivity(Intent(this, NowPlayingActivity::class.java)) }
         miniPlay.setOnClickListener { val p = Engine.control; if (p.playWhenReady) p.pause() else p.play() }
         findViewById<ImageButton>(R.id.miniNext).setOnClickListener { Engine.player.seekToNextMediaItem() }
@@ -329,7 +347,11 @@ class MainActivity : AppCompatActivity() {
     private fun render() {
         val rows = ArrayList<Row>()
         val q = search.text.toString().trim().lowercase()
-        if (q.isNotEmpty()) {
+        val link = searchLink()
+        if (link != null) {
+            // a pasted link: one row to go to the file and its time (the IME search key does the same)
+            rows += Row.LinkRow(link, Links.label(link.id) ?: link.id)
+        } else if (q.isNotEmpty()) {
             searchRows(q, rows)
         } else {
             val recent = Recent.all()
@@ -758,6 +780,14 @@ class MainActivity : AppCompatActivity() {
                         bar.progress = ((r.pos / r.dur) * 1000).toInt().coerceIn(0, 1000)
                     }
                     v.setOnClickListener { openRecent(r) }
+                }
+                is Row.LinkRow -> {
+                    indent(0)
+                    icon.setImageResource(R.drawable.ic_share)
+                    name.text = "Go to: ${row.label}"
+                    name.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.accent))
+                    setMeta("at ${fmtTime(row.target.sec)} · tap to open the file and play from there")
+                    v.setOnClickListener { openSearchLink() }
                 }
                 is Row.Info -> {
                     indent(row.depth)

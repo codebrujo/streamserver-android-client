@@ -47,6 +47,17 @@ object Links {
         null
     }
 
+    /** name of the file a link points at: a video's file name, or the file of a music track */
+    fun label(id: String): String? {
+        Library.video(id)?.let { return it.file }
+        return try {
+            val json = String(Base64.decode(id, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP), Charsets.UTF_8)
+            JSONObject(json).optString("f").substringAfterLast('/').ifEmpty { null }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** where a file is now: the current position while it plays, else where it stopped */
     fun timeOf(id: String): Double {
         val p = Engine.player
