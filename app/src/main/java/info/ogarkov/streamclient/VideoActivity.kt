@@ -127,6 +127,8 @@ class VideoActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.back).setOnClickListener { finish() }
         findViewById<ImageButton>(R.id.streamBack).setOnClickListener { finish() }
         findViewById<ImageButton>(R.id.next).setOnClickListener { skipToNext() }
+        findViewById<ImageButton>(R.id.share).setOnClickListener { shareLink() }
+        findViewById<ImageButton>(R.id.streamShare).setOnClickListener { shareLink() }
         findViewById<ImageButton>(R.id.streamNext).setOnClickListener { skipToNext() }
         // manual way out when the phone shows a broken / black picture
         findViewById<Button>(R.id.toServer).setOnClickListener {
@@ -227,6 +229,10 @@ class VideoActivity : AppCompatActivity() {
                 // a file on the phone has nothing on the server to ask about
                 if (local == null) info = try { probe(id) } catch (e: Exception) { null }
                 findViewById<View>(R.id.toServer).visibility = if (local == null) View.VISIBLE else View.GONE
+                // links only for server files: a file on this phone has no server id
+                val shareVis = if (local == null) View.VISIBLE else View.GONE
+                findViewById<View>(R.id.share).visibility = shareVis
+                findViewById<View>(R.id.streamShare).visibility = shareVis
                 // a strclient:// link gives the time (only for the first video, not the next episodes)
                 val fromLink = linkStart.takeIf { it >= 0 }
                 linkStart = -1.0
@@ -623,6 +629,14 @@ class VideoActivity : AppCompatActivity() {
         badge.visibility = View.VISIBLE
         handler.removeCallbacks(hideBadge)
         handler.postDelayed(hideBadge, 5000)
+    }
+
+    /** copy strclient://<id>:<time> with the position shown now (also in server-stream mode) */
+    private fun shareLink() {
+        val v = video ?: return
+        if (isLocal()) return
+        Links.copyAt(this, v.id, positionSec())
+        showControls()
     }
 
     /** "Next" button: the next file of the folder (after the last one: the next folder). */

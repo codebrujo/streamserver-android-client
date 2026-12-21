@@ -65,8 +65,11 @@ object Links {
         return History.get(id)?.takeIf { !it.done }?.pos ?: 0.0
     }
 
-    fun copy(ctx: Context, id: String) {
-        val link = make(id, timeOf(id))
+    fun copy(ctx: Context, id: String) = copyAt(ctx, id, timeOf(id))
+
+    /** copy the link with a given time (the video player knows its position itself) */
+    fun copyAt(ctx: Context, id: String, sec: Double) {
+        val link = make(id, sec)
         val cm = ctx.getSystemService(ClipboardManager::class.java)
         cm.setPrimaryClip(ClipData.newPlainText("Streamclient link", link))
         Toast.makeText(ctx, "Link copied: $link", Toast.LENGTH_SHORT).show()

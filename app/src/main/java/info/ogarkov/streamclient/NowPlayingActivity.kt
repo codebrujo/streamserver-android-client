@@ -3,6 +3,7 @@ package info.ogarkov.streamclient
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.SeekBar
@@ -63,6 +64,10 @@ class NowPlayingActivity : AppCompatActivity() {
             // like most players: restart the track unless it has just begun
             if (p.currentPosition > 3000 || !p.hasPreviousMediaItem()) p.seekTo(0) else p.seekToPreviousMediaItem()
         }
+        findViewById<ImageButton>(R.id.share).setOnClickListener {
+            val t = Engine.currentTrack() ?: return@setOnClickListener
+            Links.copyAt(this, t.id, Engine.player.currentPosition / 1000.0)
+        }
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar, progress: Int, fromUser: Boolean) {
                 if (fromUser) pos.text = fmtTime(progress.toDouble())
@@ -97,6 +102,7 @@ class NowPlayingActivity : AppCompatActivity() {
         val t = Engine.currentTrack()
         if (t == null) {
             title.text = "Nothing is playing"
+            findViewById<View>(R.id.share).visibility = View.INVISIBLE
             artist.text = ""
             file.text = ""
             tech.text = ""
@@ -109,6 +115,8 @@ class NowPlayingActivity : AppCompatActivity() {
         title.text = t.title
         artist.text = listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" — ")
         file.text = t.file
+        // links only for server tracks: a file on this phone has no server id
+        findViewById<View>(R.id.share).visibility = if (t.localUri == null) View.VISIBLE else View.INVISIBLE
         folder.text = if (t.localUri != null) "On this phone · ${t.folder.substringAfter(':').substringAfter(':')}" else t.folder
         play.setImageResource(if (Engine.control.playWhenReady) R.drawable.ic_pause else R.drawable.ic_play)
         tech.text = techLine(t, p.audioFormat)
