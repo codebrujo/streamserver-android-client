@@ -195,6 +195,7 @@ object Library {
         val folders = if (music) parseFolders(JSONArray(Api.text(Api.url("/api/music/tree", "refresh" to r)))) else emptyList()
         // folder contents may have changed on the server: load them again when opened
         synchronized(tracks) { tracks.clear() }
+        Thumbs.forgetMissing()
         setLibrary(vids, folders, music)
         if (music) loadPlaylistList() else playlistsEnabled = false
         loadedAt = System.currentTimeMillis()

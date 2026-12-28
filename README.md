@@ -9,6 +9,8 @@ the home video and music library on mediaserver.
   the phone (with the music folders already opened), so the app starts with it at once, also offline. It is
   read from the server again only with the rescan button, which also makes the server re-read its disk
   (`?refresh=1`). The status line shows when it was last updated; the playlist list is refreshed quietly.
+- **Video thumbnails.** Server videos show a frame from the video in the tree and in *Recently played*
+  (`/api/thumb/:id`, streamserver 1.7+); they are kept on the phone for a week.
 - **Search** by file name across video and music.
 - **Two addresses and a password** in Settings: the local one (http, LAN) and the domain one (https).
 - **Connection switching.** On Wi-Fi the local address is tried first. When a request to it fails, the

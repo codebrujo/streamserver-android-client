@@ -661,6 +661,32 @@ class MainActivity : AppCompatActivity() {
             }
             val chevron = v.findViewById<ImageView>(R.id.chevron)
             val icon = v.findViewById<ImageView>(R.id.icon)
+            val thumb = v.findViewById<ImageView>(R.id.thumb)
+            // a recycled row: drop the frame it was loading for its previous file
+            (thumb.tag as? kotlinx.coroutines.Job)?.cancel()
+            thumb.tag = null
+            thumb.visibility = View.GONE
+            /** server video: its frame instead of the icon, loaded when the row is shown */
+            fun showThumb(id: String) {
+                if (Thumbs.isMissing(id)) return // keep the icon
+                icon.visibility = View.GONE
+                thumb.visibility = View.VISIBLE
+                val ready = Thumbs.cached(id)
+                if (ready != null) {
+                    thumb.scaleType = ImageView.ScaleType.CENTER_CROP
+                    thumb.setImageBitmap(ready)
+                    return
+                }
+                thumb.scaleType = ImageView.ScaleType.CENTER
+                thumb.setImageResource(R.drawable.ic_movie)
+                thumb.tag = lifecycleScope.launch {
+                    val bmp = Thumbs.get(id)
+                    if (bmp != null) {
+                        thumb.scaleType = ImageView.ScaleType.CENTER_CROP
+                        thumb.setImageBitmap(bmp)
+                    }
+                }
+            }
             val name = v.findViewById<TextView>(R.id.name)
             val meta = v.findViewById<TextView>(R.id.meta)
             val count = v.findViewById<TextView>(R.id.count)
@@ -742,6 +768,7 @@ class MainActivity : AppCompatActivity() {
                     val video = row.video
                     indent(row.depth)
                     icon.setImageResource(R.drawable.ic_movie)
+                    showThumb(video.id)
                     name.text = video.file
                     val h = history(video.id, false)
                     setMeta(listOfNotNull(h, video.folder.takeIf { row.showPath && it.isNotEmpty() }, fmtSize(video.size)).joinToString(" · "))
@@ -771,6 +798,7 @@ class MainActivity : AppCompatActivity() {
                     val r = row.item
                     indent(0)
                     icon.setImageResource(if (r.kind == "video") R.drawable.ic_movie else R.drawable.ic_music)
+                    if (r.kind == "video" && !LocalMedia.isLocal(r.id)) showThumb(r.id)
                     name.text = r.title
                     if (r.id == playingId) name.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.accent))
                     setMeta(listOf(r.subtitle, r.folder).filter { it.isNotBlank() }.joinToString(" · "))
