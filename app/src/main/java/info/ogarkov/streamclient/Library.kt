@@ -565,7 +565,7 @@ object Library {
 // ---------- recently played (last 5) ----------
 
 object Recent {
-    private const val MAX = 5
+    private const val MAX = 5 // per kind: 5 videos and 5 tracks
 
     fun all(): List<RecentItem> = try {
         val arr = JSONArray(Prefs.recentJson)
@@ -580,7 +580,10 @@ object Recent {
 
     private fun save(list: List<RecentItem>) {
         val arr = JSONArray()
-        list.take(MAX).forEach {
+        // newest first; each kind keeps its own last five
+        (list.filter { it.kind == "video" }.take(MAX) + list.filter { it.kind != "video" }.take(MAX))
+            .sortedByDescending { it.at }
+            .forEach {
             arr.put(JSONObject().put("kind", it.kind).put("id", it.id).put("title", it.title).put("subtitle", it.subtitle)
                 .put("folder", it.folder).put("pos", it.pos).put("dur", it.dur).put("at", it.at))
         }

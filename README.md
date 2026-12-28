@@ -16,8 +16,9 @@ the home video and music library on mediaserver.
 - **Connection switching.** On Wi-Fi the local address is tried first. When a request to it fails, the
   app moves to the domain address at once, including streams that are already playing. While on Wi-Fi the
   local address is re-checked every 15 s. The status line shows *Local connection* or *Global connection*.
-- **Recently played.** The last 5 started videos or tracks, with the position where playback stopped. Tap one
-  to resume; *Clear* empties the list.
+- **Recently played.** The last 5 started videos and the last 5 tracks, with the position where playback stopped,
+  in two subfolders, *Video* and *Audio*. Tap one to resume; ✕ empties the list. The section and both subfolders
+  fold like library folders (the state is remembered). Tracks played from a playlist are not added to it.
 - **Continuous playback.** Video and music go on file after file and folder after folder, in the order of the
   fully expanded tree. Music keeps playing in the background, with notification and lock-screen controls.
 - **Playback info.** File name, type and bitrate. For video, also the codecs, resolution and whether the phone

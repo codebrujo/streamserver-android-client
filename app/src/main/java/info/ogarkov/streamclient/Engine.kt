@@ -234,8 +234,14 @@ object Engine {
 
     private fun onTrackStarted() {
         val t = currentTrack() ?: return
-        Recent.started(RecentItem("audio", t.id, t.title, listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" — "),
-            t.folder, player.currentPosition / 1000.0, durationOf(t), System.currentTimeMillis()))
+        val startSec = player.currentPosition / 1000.0
+        if (playlistId != null) {
+            // tracks of a playlist stay out of Recently played; their history marks still count
+            History.opened(t.id, durationOf(t), startSec)
+        } else {
+            Recent.started(RecentItem("audio", t.id, t.title, listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" — "),
+                t.folder, startSec, durationOf(t), System.currentTimeMillis()))
+        }
         // let the server convert / cut the next track in advance
         val next = player.currentMediaItemIndex + 1
         if (next < player.mediaItemCount) {
