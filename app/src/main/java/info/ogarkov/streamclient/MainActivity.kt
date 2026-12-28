@@ -51,12 +51,14 @@ sealed class Row {
     data class LinkRow(val target: Links.Target, val label: String) : Row()
     data class LocalFile(val item: LocalItem, val depth: Int, val showPath: Boolean) : Row()
     data class PlaylistsRoot(val open: Boolean) : Row()
+    data class RecentRoot(val open: Boolean, val count: Int) : Row()
     data class NewPlaylist(val depth: Int) : Row()
     data class PlaylistEntry(val info: PlaylistInfo, val depth: Int, val open: Boolean) : Row()
     data class PlaylistTrack(val playlistId: String, val track: Track, val index: Int, val depth: Int) : Row()
 }
 
 private const val PLAYLISTS_KEY = "p:"
+private const val RECENT_CLOSED_KEY = "recent-closed"
 private const val LOCAL_SCAN = "local-scan"
 private fun playlistKey(id: String) = "pl:$id"
 
@@ -356,8 +358,10 @@ class MainActivity : AppCompatActivity() {
         } else {
             val recent = Recent.all()
             if (recent.isNotEmpty()) {
-                rows += Row.Header("Recently played", true)
-                recent.forEach { rows += Row.RecentEntry(it) }
+                // an accordion like the library folders; open by default, the state is remembered
+                val open = RECENT_CLOSED_KEY !in expanded
+                rows += Row.RecentRoot(open, recent.size)
+                if (open) recent.forEach { rows += Row.RecentEntry(it) }
             }
             val phonePlaylists = LocalPlaylists.infos().isNotEmpty()
             if (Library.loaded || LocalMedia.configured() || phonePlaylists) rows += Row.Header("Library", false)
@@ -846,6 +850,21 @@ class MainActivity : AppCompatActivity() {
                         if (it.isVideo) openVideo(it.uri) else LocalMedia.playAudio(it, Recent.resumeAt(it.uri))
                     }
                 }
+                is Row.RecentRoot -> {
+                    indent(0)
+                    chevron.visibility = View.VISIBLE
+                    chevron.setImageResource(if (row.open) R.drawable.ic_chevron_down else R.drawable.ic_chevron_right)
+                    icon.setImageResource(R.drawable.ic_history)
+                    name.text = "Recently played"
+                    setMeta("")
+                    count.text = row.count.toString()
+                    v.setOnClickListener { toggleKey(RECENT_CLOSED_KEY) }
+                    // clear the list: the same place as the playlists' edit button
+                    edit.visibility = View.VISIBLE
+                    edit.setImageResource(R.drawable.ic_close)
+                    edit.contentDescription = "Clear recently played"
+                    edit.setOnClickListener { Recent.clear() }
+                }
                 is Row.PlaylistsRoot -> {
                     indent(0)
                     chevron.visibility = View.VISIBLE
@@ -876,6 +895,8 @@ class MainActivity : AppCompatActivity() {
                     val order = if (Library.playlistLoop(p.id)) "🔁 loop · " else ""
                     setMeta("$where$order${p.count} tracks · ${fmtTime(p.duration)}")
                     edit.visibility = View.VISIBLE
+                    edit.setImageResource(R.drawable.ic_edit)
+                    edit.contentDescription = "Edit playlist"
                     edit.setOnClickListener { openEditor(p.id) }
                     v.setOnClickListener { toggleKey(playlistKey(p.id)) }
                     v.setOnLongClickListener {

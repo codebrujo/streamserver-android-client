@@ -17,7 +17,8 @@ the home video and music library on mediaserver.
   app moves to the domain address at once, including streams that are already playing. While on Wi-Fi the
   local address is re-checked every 15 s. The status line shows *Local connection* or *Global connection*.
 - **Recently played.** The last 5 started videos or tracks, with the position where playback stopped. Tap one
-  to resume; *Clear* empties the list.
+  to resume; ✕ empties the list. The section folds like a folder (the state is remembered). Tracks played from a
+  playlist are not added to it.
 - **Continuous playback.** Video and music go on file after file and folder after folder, in the order of the
   fully expanded tree. Music keeps playing in the background, with notification and lock-screen controls.
 - **Playback info.** File name, type and bitrate. For video, also the codecs, resolution and whether the phone
